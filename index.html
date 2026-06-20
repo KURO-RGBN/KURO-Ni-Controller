@@ -6,52 +6,18 @@
   <title>KuroNi Bot Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      background: #121214;
-      color: #e1e1e6;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      margin: 0;
-    }
-    .card {
-      background: #1d1d22;
-      padding: 30px;
-      border-radius: 12px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-      width: 100%;
-      max-width: 400px;
-      border: 1px solid #29292e;
-    }
-    h1 { font-size: 24px; color: #00ffff; text-align: center; margin-bottom: 25px; }
-    label { display: block; font-size: 14px; margin-bottom: 8px; color: #a8a8b3; }
-    input[type="text"], input[type="time"] {
-      width: 100%;
-      padding: 10px;
-      margin-bottom: 20px;
-      background: #121214;
-      border: 1px solid #29292e;
-      border-radius: 6px;
-      color: #fff;
-      box-sizing: border-box;
-      font-size: 16px;
-    }
-    button {
-      width: 100%;
-      padding: 12px;
-      background: #00ffff;
-      color: #121214;
-      border: none;
-      border-radius: 6px;
-      font-weight: bold;
-      font-size: 16px;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #121214; color: #e1e1e6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+    .card { background: #1d1d22; padding: 30px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); width: 100%; max-width: 400px; border: 1px solid #29292e; box-sizing: border-box; }
+    h1 { font-size: 24px; color: #00ffff; text-align: center; margin-bottom: 25px; margin-top: 0; }
+    label { display: block; font-size: 14px; margin-bottom: 8px; color: #a8a8b3; font-weight: 500; }
+    input[type="text"], input[type="time"], input[type="password"] { width: 100%; padding: 12px; margin-bottom: 20px; background: #121214; border: 1px solid #29292e; border-radius: 6px; color: #fff; box-sizing: border-box; font-size: 16px; }
+    input:focus { border-color: #00ffff; outline: none; }
+    .btn-group { display: flex; gap: 10px; margin-bottom: 20px; }
+    button { width: 100%; padding: 12px; background: #00ffff; color: #121214; border: none; border-radius: 6px; font-weight: bold; font-size: 16px; cursor: pointer; transition: background 0.2s; }
     button:hover { background: #00cccc; }
-    .status { text-align: center; margin-top: 15px; font-size: 14px; color: #04d361; }
+    .btn-danger { background: #e53e3e; color: white; }
+    .btn-danger:hover { background: #c53030; }
+    .status { text-align: center; font-size: 14px; color: #04d361; font-weight: bold; min-height: 20px; }
   </style>
 </head>
 <body>
@@ -59,64 +25,131 @@
   <div class="card">
     <h1>Mo-chan Controller</h1>
     
-    <label for="macAddress">Bot MAC Address (No colons, e.g., 24DCF2123456):</label>
-    <input type="text" id="macAddress" placeholder="Enter device MAC address">
+    <label for="macAddress">Bot MAC Address (No colons):</label>
+    <input type="text" id="macAddress" placeholder="e.g., 24DCF2123456">
+
+    <label for="geminiKey">Gemini API Key (Optional):</label>
+    <input type="password" id="geminiKey" placeholder="Paste your new key here">
 
     <label for="alarmTime">Set Alarm Time:</label>
-    <input type="time" id="alarmTime">
-
-    <label for="weatherStr">Weather Update:</label>
-    <input type="text" id="weatherStr" placeholder="e.g., 28C, Sunny">
+    <div class="btn-group">
+      <input type="time" id="alarmTime" style="margin-bottom: 0;">
+      <button onclick="clearAlarm()" class="btn-danger" style="width: auto; white-space: nowrap;">Turn Off</button>
+    </div>
 
     <label for="calendarStr">Next Calendar Event:</label>
-    <input type="text" id="calendarStr" placeholder="e.g., Math Lab 2:00 PM">
+    <input type="text" id="calendarStr" placeholder="e.g., Civil Eng. Lab 2:00 PM">
 
     <button onclick="updateBot()">Update KuroNi</button>
     <div class="status" id="statusMessage"></div>
   </div>
 
   <script>
-    // REPLACE THESE WITH YOUR ACTUAL SUPABASE CREDENTIALS
-    const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL"; 
-    const SUPABASE_KEY = "YOUR_SUPABASE_ANON_PUBLIC_KEY"; 
-
-    // Initialize the Supabase client
+    // --- REPLACE THESE WITH YOUR EXACT SUPABASE API ACCESS VALUES ---
+    const SUPABASE_URL = "https://iahwlicpvkwtpoxnviqn.supabase.co"; 
+    const SUPABASE_KEY = "sb_publishable_ylbjWlrfdGxIn6RfOi4nSQ_-ynDB38v"; 
     const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Dynamic browser geolocation engine for zero-cost automated weather
+    function getAutomaticWeather() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) {
+          resolve("No Location");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(async (position) => {
+          try {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+            const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
+            const data = await res.json();
+            const temp = Math.round(data.current_weather.temperature);
+            resolve(`${temp}°C`);
+          } catch (e) {
+            resolve("Weather Err");
+          }
+        }, () => {
+          resolve("Loc Denied");
+        });
+      });
+    }
 
     async function updateBot() {
       const mac = document.getElementById('macAddress').value.trim().toUpperCase();
+      const geminiKey = document.getElementById('geminiKey').value.trim();
       const alarm = document.getElementById('alarmTime').value;
-      const weather = document.getElementById('weatherStr').value.trim();
       const calendar = document.getElementById('calendarStr').value.trim();
       const statusDiv = document.getElementById('statusMessage');
 
       if (!mac) {
-        alert("Please enter your bot's MAC address!");
+        alert("Please enter your bot's MAC address first!");
         return;
       }
 
       statusDiv.style.color = "#ffa200";
-      statusDiv.innerText = "Syncing with cloud...";
+      statusDiv.innerText = "Fetching weather & updating cloud...";
 
-      // Perform an upsert (insert or overwrite if MAC already exists)
-      const { data, error } = await supabase
+      const autoWeather = await getAutomaticWeather();
+
+      const updatePayload = {
+        mac_address: mac,
+        alarm_time: alarm || 'OFF',
+        weather_str: autoWeather,
+        calendar_str: calendar || 'No Events'
+      };
+
+      // Only push the key to the payload if the user explicitly provided one
+      if (geminiKey) {
+        updatePayload.gemini_key = geminiKey;
+      }
+
+      const { error } = await supabase
         .from('device_modes')
-        .upsert({ 
-          mac_address: mac, 
-          alarm_time: alarm || '00:00', 
-          weather_str: weather || 'No Data', 
-          calendar_str: calendar || 'No Events',
-          updated_at: new Date().toISOString()
-        });
+        .upsert(updatePayload);
 
       if (error) {
         statusDiv.style.color = "#e53e3e";
         statusDiv.innerText = "Error: " + error.message;
       } else {
         statusDiv.style.color = "#04d361";
-        statusDiv.innerText = "Successfully sent to KuroNi! 🤖";
+        statusDiv.innerText = `Sent successfully! Weather: ${autoWeather} 🤖`;
+      }
+    }
+
+    async function clearAlarm() {
+      const mac = document.getElementById('macAddress').value.trim().toUpperCase();
+      const calendar = document.getElementById('calendarStr').value.trim();
+      const statusDiv = document.getElementById('statusMessage');
+
+      if (!mac) {
+        alert("Please enter your bot's MAC address first!");
+        return;
+      }
+
+      statusDiv.style.color = "#ffa200";
+      statusDiv.innerText = "Disabling alarm on database...";
+
+      const autoWeather = await getAutomaticWeather();
+
+      const { error } = await supabase
+        .from('device_modes')
+        .upsert({
+          mac_address: mac,
+          alarm_time: 'OFF', // Explicit flag for the ESP32 to ignore alarm checks
+          weather_str: autoWeather,
+          calendar_str: calendar || 'No Events'
+        });
+
+      if (error) {
+        statusDiv.style.color = "#e53e3e";
+        statusDiv.innerText = "Error: " + error.message;
+      } else {
+        document.getElementById('alarmTime').value = "";
+        statusDiv.style.color = "#04d361";
+        statusDiv.innerText = "Alarm cleared successfully! 🤖";
       }
     }
   </script>
 </body>
 </html>
+
