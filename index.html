@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KuroNi Bot Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #121214;
+      color: #e1e1e6;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .card {
+      background: #1d1d22;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+      width: 100%;
+      max-width: 400px;
+      border: 1px solid #29292e;
+    }
+    h1 { font-size: 24px; color: #00ffff; text-align: center; margin-bottom: 25px; }
+    label { display: block; font-size: 14px; margin-bottom: 8px; color: #a8a8b3; }
+    input[type="text"], input[type="time"] {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 20px;
+      background: #121214;
+      border: 1px solid #29292e;
+      border-radius: 6px;
+      color: #fff;
+      box-sizing: border-box;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #00ffff;
+      color: #121214;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background: #00cccc; }
+    .status { text-align: center; margin-top: 15px; font-size: 14px; color: #04d361; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>Mo-chan Controller</h1>
+    
+    <label for="macAddress">Bot MAC Address (No colons, e.g., 24DCF2123456):</label>
+    <input type="text" id="macAddress" placeholder="Enter device MAC address">
+
+    <label for="alarmTime">Set Alarm Time:</label>
+    <input type="time" id="alarmTime">
+
+    <label for="weatherStr">Weather Update:</label>
+    <input type="text" id="weatherStr" placeholder="e.g., 28C, Sunny">
+
+    <label for="calendarStr">Next Calendar Event:</label>
+    <input type="text" id="calendarStr" placeholder="e.g., Math Lab 2:00 PM">
+
+    <button onclick="updateBot()">Update KuroNi</button>
+    <div class="status" id="statusMessage"></div>
+  </div>
+
+  <script>
+    // REPLACE THESE WITH YOUR ACTUAL SUPABASE CREDENTIALS
+    const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL"; 
+    const SUPABASE_KEY = "YOUR_SUPABASE_ANON_PUBLIC_KEY"; 
+
+    // Initialize the Supabase client
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function updateBot() {
+      const mac = document.getElementById('macAddress').value.trim().toUpperCase();
+      const alarm = document.getElementById('alarmTime').value;
+      const weather = document.getElementById('weatherStr').value.trim();
+      const calendar = document.getElementById('calendarStr').value.trim();
+      const statusDiv = document.getElementById('statusMessage');
+
+      if (!mac) {
+        alert("Please enter your bot's MAC address!");
+        return;
+      }
+
+      statusDiv.style.color = "#ffa200";
+      statusDiv.innerText = "Syncing with cloud...";
+
+      // Perform an upsert (insert or overwrite if MAC already exists)
+      const { data, error } = await supabase
+        .from('device_modes')
+        .upsert({ 
+          mac_address: mac, 
+          alarm_time: alarm || '00:00', 
+          weather_str: weather || 'No Data', 
+          calendar_str: calendar || 'No Events',
+          updated_at: new Date().toISOString()
+        });
+
+      if (error) {
+        statusDiv.style.color = "#e53e3e";
+        statusDiv.innerText = "Error: " + error.message;
+      } else {
+        statusDiv.style.color = "#04d361";
+        statusDiv.innerText = "Successfully sent to KuroNi! 🤖";
+      }
+    }
+  </script>
+</body>
+</html>
